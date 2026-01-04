@@ -1,98 +1,155 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
+import { FeaturedPost } from '@/components/FeaturedPost';
+import { Post, PostCard } from '@/components/PostCard';
+import { SectionHeader } from '@/components/SectionHeader';
+import { TagChip } from '@/components/TagChip';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { fetchPosts } from '@/services/api';
+
+const POPULAR_TAGS = ['Technology', 'Design', 'Lifestyle', 'Travel', 'Coding'];
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      const data = await fetchPosts();
+      setPosts(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const featuredPost = posts.length > 0 ? posts[0] : null;
+  const latestPosts = posts.length > 1 ? posts.slice(1) : [];
+
+  if (loading) {
+    return (
+      <ThemedView style={[styles.container, styles.center]}>
+        <ActivityIndicator size="large" />
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      {/* Custom Header */}
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <ThemedView style={styles.header}>
+        <View>
+          <ThemedText style={styles.headerDate}>SATURDAY, JAN 4</ThemedText>
+          <ThemedText type="title" style={styles.headerTitle}>Discover</ThemedText>
+        </View>
+        <TouchableOpacity
+          style={styles.profileButton}
+          onPress={() => router.push('/tags')}
+        >
+          <ThemedText style={styles.profileInitials}>MB</ThemedText>
+        </TouchableOpacity>
       </ThemedView>
-    </ParallaxScrollView>
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+
+        {/* Featured Section */}
+        {featuredPost && (
+          <FeaturedPost
+            post={featuredPost}
+            onPress={() => router.push({ pathname: '/post/[id]', params: { id: featuredPost.id } })}
+          />
+        )}
+
+        {/* Tags Row */}
+        <View style={styles.tagsContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tagsScroll}>
+            <TagChip label="All" isSelected onPress={() => { }} />
+            {POPULAR_TAGS.map(tag => (
+              <TagChip key={tag} label={tag} onPress={() => router.push({ pathname: '/tag/[tag]', params: { tag } })} />
+            ))}
+            <TagChip label="View All Tags →" onPress={() => router.push('/tags')} />
+          </ScrollView>
+        </View>
+
+        {/* Latest Posts Section */}
+        <SectionHeader title="Latest Posts" />
+        <View style={styles.listContainer}>
+          {latestPosts.map(post => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+            />
+          ))}
+        </View>
+
+        <View style={{ height: 40 }} />
+      </ScrollView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+  },
+  center: {
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  headerDate: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#888',
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
+  headerTitle: {
+    fontSize: 32,
+  },
+  profileButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#e0e0e0', // Slightly darker for visibility in light mode, logic for dark mode might need detailed theme access but this is acceptable for now
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileInitials: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#333',
+  },
+  scrollContent: {
+    paddingBottom: 80,
+    paddingTop: 8,
+  },
+  tagsContainer: {
+    marginVertical: 16,
+  },
+  tagsScroll: {
+    paddingHorizontal: 16,
+  },
+  listContainer: {
+    gap: 0,
   },
 });
+
